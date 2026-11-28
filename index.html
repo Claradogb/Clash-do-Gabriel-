@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Batalha do Amor - Feliz Aniversário Gabriel!</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none;font-family:'Segoe UI',sans-serif}
+  body{background:#120822;color:#fff;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
+  #wrap{position:relative;width:100%;max-width:420px;height:100vh;max-height:780px;background:#1e0f38;box-shadow:0 0 30px rgba(255,105,180,.4);display:flex;flex-direction:column}
+  canvas{flex:1;width:100%;display:block;cursor:pointer}
+  #ui{background:linear-gradient(180deg,#261245,#16092b);padding:10px;border-top:2px solid #ff7eb3}
+  .bar{height:14px;background:#0d041a;border-radius:10px;overflow:hidden;border:1px solid #ff7eb3;margin-bottom:8px;position:relative}
+  #manaFill{height:100%;width:50%;background:linear-gradient(90deg,#ff4d94,#ff9a9e);transition:width .1s}
+  #manaTxt{position:absolute;inset:0;text-align:center;font-size:10px;font-weight:700;line-height:13px;text-shadow:1px 1px 2px #000}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .card{background:linear-gradient(145deg,#3b1d6b,#240f47);border:2px solid #7a49a5;border-radius:12px;padding:6px;text-align:center;cursor:pointer;transition:.15s;position:relative}
+  .card.sel{border-color:#ffd700;transform:translateY(-4px);box-shadow:0 4px 12px rgba(255,215,0,.5)}
+  .card.dis{opacity:.45;cursor:not-allowed}
+  .cost{position:absolute;top:-6px;right:-6px;background:#ff2a85;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:700;line-height:22px;border:2px solid #fff}
+  .ico{font-size:24px;display:block;margin-bottom:2px}
+  .name{font-size:12px;font-weight:700;color:#ffe4f0}
+  .desc{font-size:9px;color:#d4b3ff}
+  #modal{position:absolute;inset:0;background:rgba(15,5,30,.9);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;z-index:10}
+  #modal h1{font-size:26px;color:#ff7eb3;margin-bottom:10px;text-shadow:0 0 10px #ff2a85}
+  #modal p{font-size:15px;line-height:1.5;color:#f3e6ff;margin-bottom:20px}
+  button{background:linear-gradient(90deg,#ff2a85,#ff7eb3);border:none;padding:12px 28px;border-radius:25px;color:#fff;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 15px rgba(255,42,133,.5)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div id="ui">
+    <div class="bar"><div id="manaFill"></div><div id="manaTxt">5 / 10 ❤️ Amor</div></div>
+    <div class="cards" id="cards"></div>
+  </div>
+  <div id="modal">
+    <h1>💖 Batalha do Amor 💖</h1>
+    <p>Um presente especial de aniversário para o <b>Gabriel</b>!<br>Escolha seus personagens e toque na metade de baixo da arena para vencer o Robô.</p>
+    <button onclick="startGame()">Começar Aventura</button>
+  </div>
+</div>
+
+<script>
+const cvs = document.getElementById('c'), ctx = cvs.getContext('2d');
+let W, H, mana = 5, sel = 0, running = false, botTimer = 0;
+let units = [], projs = [], parts = [], stars = [];
+
+const CHARS = [
+  { id:0, name:'Clara', cost:3, hp:160, dmg:24, spd:1.1, rng:130, rate:55, icon:'📚', desc:'Atira livros e ❤️', col:'#ff7eb3' },
+  { id:1, name:'Gabriel', cost:5, hp:420, dmg:55, spd:0.75, rng:35, rate:65, icon:'⚔️', desc:'Forte e alto dano', col:'#ffd700' },
+  { id:2, name:'Nicholas', cost:2, hp:130, dmg:18, spd:1.8, rng:30, rate:40, icon:'😁', desc:'Sorridente e veloz', col:'#4deeea' }
+];
+
+let towers = [];
+
+function resize(){
+  W = cvs.width = cvs.parentElement.clientWidth;
+  H = cvs.height = cvs.clientHeight;
+  stars = Array.from({length:35},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+0.5,a:Math.random()}));
+}
+window.onresize = resize; resize();
+
+// Monta os botões dos personagens
+const cardsEl = document.getElementById('cards');
+CHARS.forEach((c,i)=>{
+  const d = document.createElement('div');
+  d.className = 'card' + (i===0?' sel':'');
+  d.innerHTML = `<span class="cost">${c.cost}</span><span class="ico">${c.icon}</span><div class="name">${c.name}</div><div class="desc">${c.desc}</div>`;
+  d.onclick = ()=>{ sel = i; updateUI(); };
+  cardsEl.appendChild(d);
+});
+
+function startGame(){
+  document.getElementById('modal').style.display = 'none';
+  mana = 5; units = []; projs = []; parts = []; botTimer = 80;
+  towers = [
+    { team:0, x:W/2, y:H-55, hp:1200, max:1200, r:32, name:'Castelo do Amor' },
+    { team:1, x:W/2, y:55, hp:1200, max:1200, r:32, name:'Torre Robô' }
+  ];
+  running = true;
+}
+
+function spawn(team, idx, x, y){
+  const b = CHARS[idx];
+  units.push({
+    team, idx, x, y, hp:b.hp, max:b.hp, dmg:b.dmg, spd:b.spd,
+    rng:b.rng, rate:b.rate, cd:0, col: team===0 ? b.col : '#ff4444'
+  });
+  addParts(x, y, team===0?'💖':'⚡', 6);
+}
+
+function addParts(x, y, txt, n){
+  for(let i=0;i<n;i++) parts.push({x, y, vx:(Math.random()-.5)*3, vy:-Math.random()*2-1, txt, life:40});
+}
+
+cvs.onclick = e => {
+  if(!running) return;
+  const r = cvs.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  const c = CHARS[sel];
+  if(y > H*0.48 && mana >= c.cost){
+    mana -= c.cost;
+    spawn(0, sel, x, y);
+    updateUI();
+  }
+};
+
+function updateUI(){
+  document.getElementById('manaFill').style.width = (mana*10)+'%';
+  document.getElementById('manaTxt').textContent = `${Math.floor(mana)} / 10 ❤️ Amor`;
+  [...cardsEl.children].forEach((el,i)=>{
+    el.className = 'card' + (i===sel?' sel':'') + (mana<CHARS[i].cost?' dis':'');
+  });
+}
+
+function drawChar(u){
+  ctx.save(); ctx.translate(u.x, u.y);
+  // Sombra e aura
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0,14,14,6,0,0,7); ctx.fill();
+  ctx.strokeStyle = u.col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0,0,16,0,7); ctx.stroke();
+
+  if(u.team === 1){ // Robô inimigo
+    ctx.fillStyle = '#5c6b73'; ctx.fillRect(-11,-12,22,22);
+    ctx.fillStyle = '#ff2a2a'; ctx.fillRect(-7,-6,5,5); ctx.fillRect(2,-6,5,5);
+    ctx.strokeStyle = '#ff2a2a'; ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(0,-19); ctx.stroke();
+  } else if(u.idx === 0){ // Clara
+    ctx.fillStyle = '#ff7eb3'; ctx.beginPath(); ctx.arc(0,4,11,0,7); ctx.fill();
+    ctx.fillStyle = '#ffe0bd'; ctx.beginPath(); ctx.arc(0,-6,8,0,7); ctx.fill();
+    ctx.fillStyle = '#4a2511'; ctx.beginPath(); ctx.arc(0,-8,9,Math.PI,0); ctx.fill();
+    ctx.font = '11px Arial'; ctx.fillText('📖', 8, 4);
+  } else if(u.idx === 1){ // Gabriel (Forte)
+    ctx.fillStyle = '#2b5876'; ctx.beginPath(); ctx.arc(0,3,14,0,7); ctx.fill();
+    ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(0,-8,9,0,7); ctx.fill();
+    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(0,-10,9,Math.PI,0); ctx.fill();
+    ctx.font = '14px Arial'; ctx.fillText('🗡️', 10, 2);
+  } else { // Nicholas (Magro, moreno e sorridente)
+    ctx.fillStyle = '#00b4d8'; ctx.fillRect(-6,-3,12,16);
+    ctx.fillStyle = '#8d5524'; ctx.beginPath(); ctx.arc(0,-9,8,0,7); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0,-11,8,Math.PI,0); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0,-8,4,0.2,Math.PI-0.2); ctx.stroke(); // Sorriso
+  }
+  // Barra de vida
+  ctx.fillStyle = '#000'; ctx.fillRect(-15,-25,30,4);
+  ctx.fillStyle = u.team===0?'#4ade80':'#f87171'; ctx.fillRect(-15,-25,30*(u.hp/u.max),4);
+  ctx.restore();
+}
+
+function loop(){
+  requestAnimationFrame(loop);
+  // Fundo romântico estrelado
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#190a2e'); g.addColorStop(0.5,'#2e134d'); g.addColorStop(1,'#1e0b36');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  stars.forEach(s=>{
+    ctx.fillStyle = `rgba(255,220,245,${0.3+Math.abs(Math.sin(Date.now()*0.002+s.a))*0.7})`;
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,7); ctx.fill();
+  });
+
+  // Linha divisória da arena e flores
+  ctx.strokeStyle = 'rgba(255,126,179,0.35)'; ctx.setLineDash([8,6]);
+  ctx.beginPath(); ctx.moveTo(0,H*0.48); ctx.lineTo(W,H*0.48); ctx.stroke(); ctx.setLineDash([]);
+  ctx.font = '14px Arial'; ctx.fillText('🌸', 12, H*0.48+5); ctx.fillText('🌸', W-28, H*0.48+5);
+
+  if(running){
+    mana = Math.min(10, mana + 0.022);
+    updateUI();
+
+    // IA do Robô inimigo
+    if(--botTimer <= 0){
+      spawn(1, Math.floor(Math.random()*3), 50+Math.random()*(W-100), 110);
+      botTimer = 170 + Math.random()*90;
+    }
+
+    // Atualiza unidades
+    units.forEach(u=>{
+      const enemies = [...units.filter(e=>e.team!==u.team), ...towers.filter(t=>t.team!==u.team)];
+      let target = null, minD = 9999;
+      enemies.forEach(e=>{ const d = Math.hypot(e.x-u.x, e.y-u.y); if(d<minD){minD=d; target=e;} });
+
+      if(target){
+        if(minD <= u.rng + (target.r||14)){
+          if(--u.cd <= 0){
+            u.cd = u.rate;
+            if(u.team===0 && u.idx===0){ // Clara atira livros e corações
+              projs.push({x:u.x, y:u.y, tx:target, dmg:u.dmg, ico:Math.random()>.5?'📕':'💖'});
+            } else {
+              target.hp -= u.dmg;
+              addParts(target.x, target.y, u.team===0?'💥':'⚡', 2);
+            }
+          }
+        } else {
+          const ang = Math.atan2(target.y-u.y, target.x-u.x);
+          u.x += Math.cos(ang)*u.spd; u.y += Math.sin(ang)*u.spd;
+        }
+      }
+    });
+
+    // Projéteis da Clara
+    projs.forEach(p=>{
+      const ang = Math.atan2(p.tx.y-p.y, p.tx.x-p.x);
+      p.x += Math.cos(ang)*5; p.y += Math.sin(ang)*5;
+      if(Math.hypot(p.tx.x-p.x, p.tx.y-p.y) < 14){
+        p.tx.hp -= p.dmg; p.hit = true;
+        addParts(p.x, p.y, '💕', 3);
+      }
+    });
+    projs = projs.filter(p=>!p.hit && p.tx.hp>0);
+    units = units.filter(u=>u.hp>0);
+
+    // Checa vitória ou derrota
+    if(towers[1].hp <= 0 || towers[0].hp <= 0){
+      running = false;
+      const win = towers[1].hp <= 0;
+      const m = document.getElementById('modal');
+      m.style.display = 'flex';
+      m.innerHTML = win
+        ? `<h1>🎂 Feliz Aniversário, Gabriel! 🎉</h1><p>Vocês venceram juntos! Que seu novo ano seja cheio de amor, livros, sorrisos e vitórias ao lado de quem te ama. ❤️</p><button onclick="startGame()">Jogar Novamente</button>`
+        : `<h1>🤖 O Robô Venceu!</h1><p>Tente novamente para proteger o Castelo do Amor!</p><button onclick="startGame()">Tentar de Novo</button>`;
+    }
+  }
+
+  // Desenha Torres
+  towers.forEach(t=>{
+    ctx.fillStyle = t.team===0 ? '#ff4d94' : '#4a5568';
+    ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.font = '24px Arial'; ctx.textAlign = 'center';
+    ctx.fillText(t.team===0?'🏰':'🤖', t.x, t.y+8);
+    ctx.fillStyle = '#000'; ctx.fillRect(t.x-30, t.y-42, 60, 6);
+    ctx.fillStyle = t.team===0?'#ff7eb3':'#f87171'; ctx.fillRect(t.x-30, t.y-42, 60*(Math.max(0,t.hp)/t.max), 6);
+  });
+
+  units.forEach(drawChar);
+  projs.forEach(p=>{ ctx.font='16px Arial'; ctx.fillText(p.ico, p.x, p.y); });
+  parts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.life--; ctx.font='13px Arial'; ctx.fillText(p.txt, p.x, p.y); });
+  parts = parts.filter(p=>p.life>0);
+}
+loop();
+</script>
+</body>
+</html>

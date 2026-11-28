@@ -1,243 +1,183 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Batalha do Amor - Feliz Aniversário Gabriel!</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0;user-select:none;font-family:'Segoe UI',sans-serif}
-  body{background:#120822;color:#fff;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
-  #wrap{position:relative;width:100%;max-width:420px;height:100vh;max-height:780px;background:#1e0f38;box-shadow:0 0 30px rgba(255,105,180,.4);display:flex;flex-direction:column}
-  canvas{flex:1;width:100%;display:block;cursor:pointer}
-  #ui{background:linear-gradient(180deg,#261245,#16092b);padding:10px;border-top:2px solid #ff7eb3}
-  .bar{height:14px;background:#0d041a;border-radius:10px;overflow:hidden;border:1px solid #ff7eb3;margin-bottom:8px;position:relative}
-  #manaFill{height:100%;width:50%;background:linear-gradient(90deg,#ff4d94,#ff9a9e);transition:width .1s}
-  #manaTxt{position:absolute;inset:0;text-align:center;font-size:10px;font-weight:700;line-height:13px;text-shadow:1px 1px 2px #000}
-  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .card{background:linear-gradient(145deg,#3b1d6b,#240f47);border:2px solid #7a49a5;border-radius:12px;padding:6px;text-align:center;cursor:pointer;transition:.15s;position:relative}
-  .card.sel{border-color:#ffd700;transform:translateY(-4px);box-shadow:0 4px 12px rgba(255,215,0,.5)}
-  .card.dis{opacity:.45;cursor:not-allowed}
-  .cost{position:absolute;top:-6px;right:-6px;background:#ff2a85;width:22px;height:22px;border-radius:50%;font-size:12px;font-weight:700;line-height:22px;border:2px solid #fff}
-  .ico{font-size:24px;display:block;margin-bottom:2px}
-  .name{font-size:12px;font-weight:700;color:#ffe4f0}
-  .desc{font-size:9px;color:#d4b3ff}
-  #modal{position:absolute;inset:0;background:rgba(15,5,30,.9);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;z-index:10}
-  #modal h1{font-size:26px;color:#ff7eb3;margin-bottom:10px;text-shadow:0 0 10px #ff2a85}
-  #modal p{font-size:15px;line-height:1.5;color:#f3e6ff;margin-bottom:20px}
-  button{background:linear-gradient(90deg,#ff2a85,#ff7eb3);border:none;padding:12px 28px;border-radius:25px;color:#fff;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 4px 15px rgba(255,42,133,.5)}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Batalha do Amor - Feliz Aniversário, Gabriel!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; touch-action: manipulation; }
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at center, #2d1436 0%, #16091d 100%);
+            margin: 0; overflow: hidden; height: 100dvh; width: 100vw;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .title-font { font-family: 'Fredoka', sans-serif; }
+        .card-glow { transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .card-selected {
+            transform: translateY(-8px) scale(1.05);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.8), 0 10px 20px rgba(0, 0, 0, 0.4);
+            border-color: #ffd700 !important;
+        }
+        .card-disabled { filter: grayscale(0.75) brightness(0.65); cursor: not-allowed; }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float { animation: floatSlow 3s ease-in-out infinite; }
+        .energy-bar-fill {
+            background: linear-gradient(90deg, #ec4899 0%, #f43f5e 50%, #fbbf24 100%);
+            box-shadow: 0 0 12px rgba(244, 63, 94, 0.7);
+            transition: width 0.1s linear;
+        }
+    </style>
 </head>
 <body>
-<div id="wrap">
-  <canvas id="c"></canvas>
-  <div id="ui">
-    <div class="bar"><div id="manaFill"></div><div id="manaTxt">5 / 10 ❤️ Amor</div></div>
-    <div class="cards" id="cards"></div>
-  </div>
-  <div id="modal">
-    <h1>💖 Batalha do Amor 💖</h1>
-    <p>Um presente especial de aniversário para o <b>Gabriel</b>!<br>Escolha seus personagens e toque na metade de baixo da arena para vencer o Robô.</p>
-    <button onclick="startGame()">Começar Aventura</button>
-  </div>
-</div>
+    <div id="app-container" class="relative w-full h-full max-w-[480px] max-h-[900px] bg-gradient-to-b from-[#2c1238] via-[#3b1847] to-[#240e2e] sm:rounded-3xl sm:border-4 sm:border-pink-400/30 shadow-2xl overflow-hidden flex flex-col">
 
-<script>
-const cvs = document.getElementById('c'), ctx = cvs.getContext('2d');
-let W, H, mana = 5, sel = 0, running = false, botTimer = 0;
-let units = [], projs = [], parts = [], stars = [];
+        <!-- HUD Superior -->
+        <div id="top-hud" class="hidden z-20 px-4 pt-3 pb-2 bg-gradient-to-b from-black/60 to-transparent flex items-center justify-between text-white">
+            <div class="flex items-center gap-2 bg-pink-950/80 border border-pink-400/40 px-3 py-1 rounded-full shadow-md">
+                <span>⏱️</span>
+                <span id="timer-display" class="title-font font-bold text-lg text-amber-200">02:00</span>
+            </div>
+            <span class="text-xs uppercase tracking-wider text-pink-200 font-bold bg-pink-600/40 px-3 py-1 rounded-full border border-pink-400/30">
+                Jardim Estrelado
+            </span>
+            <button id="mute-btn" class="w-10 h-10 rounded-full bg-pink-950/80 border border-pink-400/40 flex items-center justify-center text-lg hover:bg-pink-800/80 active:scale-95 transition" title="Som">🔊</button>
+        </div>
 
-const CHARS = [
-  { id:0, name:'Clara', cost:3, hp:160, dmg:24, spd:1.1, rng:130, rate:55, icon:'📚', desc:'Atira livros e ❤️', col:'#ff7eb3' },
-  { id:1, name:'Gabriel', cost:5, hp:420, dmg:55, spd:0.75, rng:35, rate:65, icon:'⚔️', desc:'Forte e alto dano', col:'#ffd700' },
-  { id:2, name:'Nicholas', cost:2, hp:130, dmg:18, spd:1.8, rng:30, rate:40, icon:'😁', desc:'Sorridente e veloz', col:'#4deeea' }
-];
+        <!-- Arena -->
+        <div id="canvas-wrapper" class="relative flex-1 w-full h-full overflow-hidden">
+            <canvas id="gameCanvas" class="w-full h-full block cursor-pointer"></canvas>
+            <div id="deploy-hint" class="hidden pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 bg-black/70 text-amber-200 text-xs font-bold px-4 py-1.5 rounded-full border border-amber-400/50 whitespace-nowrap animate-pulse">
+                ✨ Toque no campo iluminado para invocar!
+            </div>
+        </div>
 
-let towers = [];
+        <!-- HUD Inferior -->
+        <div id="bottom-hud" class="hidden z-20 bg-gradient-to-t from-[#180720] via-[#280d33] to-[#280d33]/95 border-t-2 border-pink-400/30 px-3 pt-2 pb-3 sm:pb-4">
+            <div class="mb-2.5">
+                <div class="flex justify-between items-center text-xs font-bold mb-1 px-1">
+                    <span class="text-pink-200">💖 Energia do Amor</span>
+                    <span class="text-amber-300 title-font text-sm"><span id="energy-text">5</span> / 10</span>
+                </div>
+                <div class="w-full h-3.5 bg-black/60 rounded-full p-0.5 border border-pink-400/30 overflow-hidden">
+                    <div id="energy-fill" class="h-full rounded-full energy-bar-fill" style="width: 50%;"></div>
+                </div>
+            </div>
 
-function resize(){
-  W = cvs.width = cvs.parentElement.clientWidth;
-  H = cvs.height = cvs.clientHeight;
-  stars = Array.from({length:35},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+0.5,a:Math.random()}));
-}
-window.onresize = resize; resize();
+            <div class="grid grid-cols-3 gap-2.5" id="cards-container">
+                <button data-unit="clara" class="unit-card card-glow card-selected relative bg-gradient-to-b from-pink-500/20 to-purple-900/60 border-2 border-pink-400/50 rounded-2xl p-2 flex flex-col items-center text-white focus:outline-none">
+                    <div class="absolute -top-2 -left-1.5 w-7 h-7 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 border-2 border-amber-200 flex items-center justify-center title-font font-bold text-sm">3</div>
+                    <div class="w-12 h-12 rounded-xl bg-pink-950/60 flex items-center justify-center mb-1 border border-pink-300/20">
+                        <canvas id="icon-clara" width="48" height="48"></canvas>
+                    </div>
+                    <span class="title-font font-bold text-sm text-pink-100">Clara</span>
+                    <span class="text-[10px] text-pink-300 font-semibold">Livros & Amor</span>
+                </button>
 
-// Monta os botões dos personagens
-const cardsEl = document.getElementById('cards');
-CHARS.forEach((c,i)=>{
-  const d = document.createElement('div');
-  d.className = 'card' + (i===0?' sel':'');
-  d.innerHTML = `<span class="cost">${c.cost}</span><span class="ico">${c.icon}</span><div class="name">${c.name}</div><div class="desc">${c.desc}</div>`;
-  d.onclick = ()=>{ sel = i; updateUI(); };
-  cardsEl.appendChild(d);
-});
+                <button data-unit="gabriel" class="unit-card card-glow relative bg-gradient-to-b from-amber-500/25 to-purple-900/60 border-2 border-amber-400/60 rounded-2xl p-2 flex flex-col items-center text-white focus:outline-none">
+                    <div class="absolute -top-2 -left-1.5 w-7 h-7 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 border-2 border-white flex items-center justify-center title-font font-bold text-sm text-slate-950">5</div>
+                    <div class="w-12 h-12 rounded-xl bg-amber-950/60 flex items-center justify-center mb-1 border border-amber-300/30">
+                        <canvas id="icon-gabriel" width="48" height="48"></canvas>
+                    </div>
+                    <span class="title-font font-bold text-sm text-amber-200">Gabriel</span>
+                    <span class="text-[10px] text-amber-300 font-semibold">Força Máxima</span>
+                </button>
 
-function startGame(){
-  document.getElementById('modal').style.display = 'none';
-  mana = 5; units = []; projs = []; parts = []; botTimer = 80;
-  towers = [
-    { team:0, x:W/2, y:H-55, hp:1200, max:1200, r:32, name:'Castelo do Amor' },
-    { team:1, x:W/2, y:55, hp:1200, max:1200, r:32, name:'Torre Robô' }
-  ];
-  running = true;
-}
+                <button data-unit="nicholas" class="unit-card card-glow relative bg-gradient-to-b from-emerald-500/20 to-purple-900/60 border-2 border-emerald-400/50 rounded-2xl p-2 flex flex-col items-center text-white focus:outline-none">
+                    <div class="absolute -top-2 -left-1.5 w-7 h-7 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 border-2 border-amber-200 flex items-center justify-center title-font font-bold text-sm text-slate-950">2</div>
+                    <div class="w-12 h-12 rounded-xl bg-emerald-950/60 flex items-center justify-center mb-1 border border-emerald-300/20">
+                        <canvas id="icon-nicholas" width="48" height="48"></canvas>
+                    </div>
+                    <span class="title-font font-bold text-sm text-emerald-200">Nicholas</span>
+                    <span class="text-[10px] text-emerald-300 font-semibold">Veloz & Sorridente</span>
+                </button>
+            </div>
+        </div>
 
-function spawn(team, idx, x, y){
-  const b = CHARS[idx];
-  units.push({
-    team, idx, x, y, hp:b.hp, max:b.hp, dmg:b.dmg, spd:b.spd,
-    rng:b.rng, rate:b.rate, cd:0, col: team===0 ? b.col : '#ff4444'
-  });
-  addParts(x, y, team===0?'💖':'⚡', 6);
-}
+        <!-- Tela Inicial -->
+        <div id="start-screen" class="absolute inset-0 z-30 bg-gradient-to-b from-[#230c2e]/95 via-[#331342]/95 to-[#1c0826]/98 backdrop-blur-md flex flex-col justify-between p-6 text-center text-white overflow-y-auto">
+            <div class="mt-2">
+                <div class="inline-block px-4 py-1 rounded-full bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-bold tracking-widest uppercase mb-3 animate-float">
+                    🎂 Edição Especial de Aniversário 🎂
+                </div>
+                <h1 class="title-font text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-300 via-amber-200 to-pink-300 mb-2">
+                    Batalha do Amor
+                </h1>
+                <p class="text-amber-200 font-bold text-lg title-font">Feliz Aniversário, Gabriel! 💖</p>
+                <p class="text-pink-100/80 text-xs sm:text-sm mt-2 max-w-xs mx-auto leading-relaxed">
+                    Proteja a Torre do Coração contra os robôs invasores no Jardim Estrelado.
+                </p>
+            </div>
 
-function addParts(x, y, txt, n){
-  for(let i=0;i<n;i++) parts.push({x, y, vx:(Math.random()-.5)*3, vy:-Math.random()*2-1, txt, life:40});
-}
+            <div class="my-4 space-y-2.5 text-left">
+                <div class="bg-white/10 border border-pink-400/30 rounded-2xl p-3 flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-pink-500/20 flex-shrink-0 flex items-center justify-center border border-pink-300/30">
+                        <canvas id="preview-clara" width="48" height="48"></canvas>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex justify-between items-center">
+                            <h3 class="title-font font-bold text-pink-200 text-base">Clara</h3>
+                            <span class="text-xs bg-pink-600/60 px-2 py-0.5 rounded-full font-bold">💖 3</span>
+                        </div>
+                        <p class="text-xs text-pink-100/80">Ataca à distância lançando <b>livros e corações</b>.</p>
+                    </div>
+                </div>
 
-cvs.onclick = e => {
-  if(!running) return;
-  const r = cvs.getBoundingClientRect();
-  const x = e.clientX - r.left, y = e.clientY - r.top;
-  const c = CHARS[sel];
-  if(y > H*0.48 && mana >= c.cost){
-    mana -= c.cost;
-    spawn(0, sel, x, y);
-    updateUI();
-  }
-};
+                <div class="bg-gradient-to-r from-amber-500/20 to-pink-500/10 border border-amber-400/50 rounded-2xl p-3 flex items-center gap-3 shadow-lg">
+                    <div class="w-12 h-12 rounded-xl bg-amber-500/20 flex-shrink-0 flex items-center justify-center border border-amber-300/40">
+                        <canvas id="preview-gabriel" width="48" height="48"></canvas>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex justify-between items-center">
+                            <h3 class="title-font font-bold text-amber-300 text-base">Gabriel</h3>
+                            <span class="text-xs bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full font-bold">💖 5</span>
+                        </div>
+                        <p class="text-xs text-amber-100/90">Forte e resistente! Avança com aura dourada e <b>dano alto</b>.</p>
+                    </div>
+                </div>
 
-function updateUI(){
-  document.getElementById('manaFill').style.width = (mana*10)+'%';
-  document.getElementById('manaTxt').textContent = `${Math.floor(mana)} / 10 ❤️ Amor`;
-  [...cardsEl.children].forEach((el,i)=>{
-    el.className = 'card' + (i===sel?' sel':'') + (mana<CHARS[i].cost?' dis':'');
-  });
-}
+                <div class="bg-white/10 border border-emerald-400/30 rounded-2xl p-3 flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-500/20 flex-shrink-0 flex items-center justify-center border border-emerald-300/30">
+                        <canvas id="preview-nicholas" width="48" height="48"></canvas>
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex justify-between items-center">
+                            <h3 class="title-font font-bold text-emerald-200 text-base">Nicholas</h3>
+                            <span class="text-xs bg-emerald-600/60 px-2 py-0.5 rounded-full font-bold">💖 2</span>
+                        </div>
+                        <p class="text-xs text-emerald-100/80">Sorridente, magro e moreno! Corre rápido para pressionar.</p>
+                    </div>
+                </div>
+            </div>
 
-function drawChar(u){
-  ctx.save(); ctx.translate(u.x, u.y);
-  // Sombra e aura
-  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0,14,14,6,0,0,7); ctx.fill();
-  ctx.strokeStyle = u.col; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0,0,16,0,7); ctx.stroke();
+            <button id="start-btn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white title-font font-bold text-xl shadow-[0_0_25px_rgba(244,63,94,0.6)] hover:brightness-110 active:scale-95 transition cursor-pointer border-2 border-amber-200/60">
+                ✨ Começar Batalha ✨
+            </button>
+        </div>
 
-  if(u.team === 1){ // Robô inimigo
-    ctx.fillStyle = '#5c6b73'; ctx.fillRect(-11,-12,22,22);
-    ctx.fillStyle = '#ff2a2a'; ctx.fillRect(-7,-6,5,5); ctx.fillRect(2,-6,5,5);
-    ctx.strokeStyle = '#ff2a2a'; ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(0,-19); ctx.stroke();
-  } else if(u.idx === 0){ // Clara
-    ctx.fillStyle = '#ff7eb3'; ctx.beginPath(); ctx.arc(0,4,11,0,7); ctx.fill();
-    ctx.fillStyle = '#ffe0bd'; ctx.beginPath(); ctx.arc(0,-6,8,0,7); ctx.fill();
-    ctx.fillStyle = '#4a2511'; ctx.beginPath(); ctx.arc(0,-8,9,Math.PI,0); ctx.fill();
-    ctx.font = '11px Arial'; ctx.fillText('📖', 8, 4);
-  } else if(u.idx === 1){ // Gabriel (Forte)
-    ctx.fillStyle = '#2b5876'; ctx.beginPath(); ctx.arc(0,3,14,0,7); ctx.fill();
-    ctx.fillStyle = '#f1c27d'; ctx.beginPath(); ctx.arc(0,-8,9,0,7); ctx.fill();
-    ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(0,-10,9,Math.PI,0); ctx.fill();
-    ctx.font = '14px Arial'; ctx.fillText('🗡️', 10, 2);
-  } else { // Nicholas (Magro, moreno e sorridente)
-    ctx.fillStyle = '#00b4d8'; ctx.fillRect(-6,-3,12,16);
-    ctx.fillStyle = '#8d5524'; ctx.beginPath(); ctx.arc(0,-9,8,0,7); ctx.fill();
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(0,-11,8,Math.PI,0); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0,-8,4,0.2,Math.PI-0.2); ctx.stroke(); // Sorriso
-  }
-  // Barra de vida
-  ctx.fillStyle = '#000'; ctx.fillRect(-15,-25,30,4);
-  ctx.fillStyle = u.team===0?'#4ade80':'#f87171'; ctx.fillRect(-15,-25,30*(u.hp/u.max),4);
-  ctx.restore();
-}
+        <!-- Tela de Fim de Jogo -->
+        <div id="gameover-screen" class="hidden absolute inset-0 z-40 bg-[#1a0724]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center text-white">
+            <div id="gameover-badge" class="text-6xl mb-3 animate-bounce">👑</div>
+            <h2 id="gameover-title" class="title-font text-3xl sm:text-4xl font-bold text-amber-300 mb-2">Vitória do Amor!</h2>
+            <div class="bg-gradient-to-b from-pink-500/25 to-purple-900/50 border-2 border-amber-300/50 rounded-3xl p-5 my-4 max-w-sm shadow-2xl">
+                <p id="gameover-subtitle" class="text-pink-200 font-bold text-sm mb-2">Você derrotou o Robô!</p>
+                <div class="h-px w-24 bg-amber-300/40 mx-auto my-2"></div>
+                <p class="text-amber-100 text-sm sm:text-base leading-relaxed font-medium">
+                    "Feliz aniversário, meu amor! 🎉💖 Que seu novo ano seja tão incrível, forte e cheio de luz quanto você. Te amo muito, Gabriel!"
+                </p>
+            </div>
+            <button id="restart-btn" class="mt-2 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-pink-500 to-amber-500 text-white title-font font-bold text-lg shadow-lg hover:brightness-110 active:scale-95 transition border border-amber-200">
+                🔄 Jogar Novamente
+            </button>
+        </div>
+    </div>
 
-function loop(){
-  requestAnimationFrame(loop);
-  // Fundo romântico estrelado
-  const g = ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,'#190a2e'); g.addColorStop(0.5,'#2e134d'); g.addColorStop(1,'#1e0b36');
-  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
-
-  stars.forEach(s=>{
-    ctx.fillStyle = `rgba(255,220,245,${0.3+Math.abs(Math.sin(Date.now()*0.002+s.a))*0.7})`;
-    ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,7); ctx.fill();
-  });
-
-  // Linha divisória da arena e flores
-  ctx.strokeStyle = 'rgba(255,126,179,0.35)'; ctx.setLineDash([8,6]);
-  ctx.beginPath(); ctx.moveTo(0,H*0.48); ctx.lineTo(W,H*0.48); ctx.stroke(); ctx.setLineDash([]);
-  ctx.font = '14px Arial'; ctx.fillText('🌸', 12, H*0.48+5); ctx.fillText('🌸', W-28, H*0.48+5);
-
-  if(running){
-    mana = Math.min(10, mana + 0.022);
-    updateUI();
-
-    // IA do Robô inimigo
-    if(--botTimer <= 0){
-      spawn(1, Math.floor(Math.random()*3), 50+Math.random()*(W-100), 110);
-      botTimer = 170 + Math.random()*90;
-    }
-
-    // Atualiza unidades
-    units.forEach(u=>{
-      const enemies = [...units.filter(e=>e.team!==u.team), ...towers.filter(t=>t.team!==u.team)];
-      let target = null, minD = 9999;
-      enemies.forEach(e=>{ const d = Math.hypot(e.x-u.x, e.y-u.y); if(d<minD){minD=d; target=e;} });
-
-      if(target){
-        if(minD <= u.rng + (target.r||14)){
-          if(--u.cd <= 0){
-            u.cd = u.rate;
-            if(u.team===0 && u.idx===0){ // Clara atira livros e corações
-              projs.push({x:u.x, y:u.y, tx:target, dmg:u.dmg, ico:Math.random()>.5?'📕':'💖'});
-            } else {
-              target.hp -= u.dmg;
-              addParts(target.x, target.y, u.team===0?'💥':'⚡', 2);
-            }
-          }
-        } else {
-          const ang = Math.atan2(target.y-u.y, target.x-u.x);
-          u.x += Math.cos(ang)*u.spd; u.y += Math.sin(ang)*u.spd;
-        }
-      }
-    });
-
-    // Projéteis da Clara
-    projs.forEach(p=>{
-      const ang = Math.atan2(p.tx.y-p.y, p.tx.x-p.x);
-      p.x += Math.cos(ang)*5; p.y += Math.sin(ang)*5;
-      if(Math.hypot(p.tx.x-p.x, p.tx.y-p.y) < 14){
-        p.tx.hp -= p.dmg; p.hit = true;
-        addParts(p.x, p.y, '💕', 3);
-      }
-    });
-    projs = projs.filter(p=>!p.hit && p.tx.hp>0);
-    units = units.filter(u=>u.hp>0);
-
-    // Checa vitória ou derrota
-    if(towers[1].hp <= 0 || towers[0].hp <= 0){
-      running = false;
-      const win = towers[1].hp <= 0;
-      const m = document.getElementById('modal');
-      m.style.display = 'flex';
-      m.innerHTML = win
-        ? `<h1>🎂 Feliz Aniversário, Gabriel! 🎉</h1><p>Vocês venceram juntos! Que seu novo ano seja cheio de amor, livros, sorrisos e vitórias ao lado de quem te ama. ❤️</p><button onclick="startGame()">Jogar Novamente</button>`
-        : `<h1>🤖 O Robô Venceu!</h1><p>Tente novamente para proteger o Castelo do Amor!</p><button onclick="startGame()">Tentar de Novo</button>`;
-    }
-  }
-
-  // Desenha Torres
-  towers.forEach(t=>{
-    ctx.fillStyle = t.team===0 ? '#ff4d94' : '#4a5568';
-    ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.font = '24px Arial'; ctx.textAlign = 'center';
-    ctx.fillText(t.team===0?'🏰':'🤖', t.x, t.y+8);
-    ctx.fillStyle = '#000'; ctx.fillRect(t.x-30, t.y-42, 60, 6);
-    ctx.fillStyle = t.team===0?'#ff7eb3':'#f87171'; ctx.fillRect(t.x-30, t.y-42, 60*(Math.max(0,t.hp)/t.max), 6);
-  });
-
-  units.forEach(drawChar);
-  projs.forEach(p=>{ ctx.font='16px Arial'; ctx.fillText(p.ico, p.x, p.y); });
-  parts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.life--; ctx.font='13px Arial'; ctx.fillText(p.txt, p.x, p.y); });
-  parts = parts.filter(p=>p.life>0);
-}
-loop();
-</script>
+    <script src="game.js"></script>
 </body>
-</html>
+ </html>
+ 
